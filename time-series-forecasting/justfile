@@ -1,0 +1,7 @@
+# Run separate scripts
+
+download_eds:
+    .venv/bin/python -m scripts.download.eds
+
+download_dmi:
+    .venv/bin/python -m scripts.download.dmi
