@@ -1,5 +1,11 @@
 # Multivariate time-series forecasting project
 
+Data
+
+[DMI parameters](https://www.dmi.dk/friedata/dokumentation/meteorological-observations-data?)
+
+
+
 Stage 1 — Understand electricity prices
 
 Use your existing DayAheadPrices data.

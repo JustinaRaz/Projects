@@ -19,7 +19,7 @@ handlers:
     class: logging.FileHandler
     level: DEBUG
     formatter: standard
-    filename: logs/log_collection.log
+    filename: db/logs/log_collection.log
     encoding: utf-8
 
 root:

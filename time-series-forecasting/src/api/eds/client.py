@@ -7,7 +7,9 @@ import requests
 
 from config.settings import get_settings
 from src.api.eds.requests import EnergyDataRequest
+from src.config.logger_config import setup_logging
 
+setup_logging()
 logger = logging.getLogger(__name__)
 
 class EnergyDataClient:
@@ -71,7 +73,7 @@ class EnergyDataClient:
         """Download electricity production and consumption settlement data."""
 
         data = self._download_dataset(
-                        dataset=self.settings.data.energy_data.settlement,
+                        dataset=self.settings.data.eds.settlement,
                         request = request
                     )
         
@@ -84,7 +86,7 @@ class EnergyDataClient:
         """Download day-ahead electricity prices."""
 
         data = self._download_dataset(
-                                dataset=self.settings.data.energy_data.day_ahead,
+                                dataset=self.settings.data.eds.day_ahead,
                                 request = request
                             )
                 
@@ -100,7 +102,7 @@ class EnergyDataClient:
         """
 
         data = self._download_dataset(
-                                dataset=self.settings.data.energy_data.production,
+                                dataset=self.settings.data.eds.production,
                                 request = request
                             )
                 
@@ -118,7 +120,7 @@ class EnergyDataClient:
         """
 
         data = self._download_dataset(
-                                dataset=self.settings.data.energy_data.co2,
+                                dataset=self.settings.data.eds.co2,
                                 request = request
                             )
                 
@@ -134,7 +136,7 @@ class EnergyDataClient:
         """
         
         data = self._download_dataset(
-                                dataset=self.settings.data.energy_data.forecasts,
+                                dataset=self.settings.data.eds.forecasts,
                                 request = request
                             )
                 
@@ -155,20 +157,13 @@ class EnergyDataClient:
             price_areas=price_areas,
         )
 
-        settlement = self.download_settlement(request)
-        day_ahead_prices = self.download_day_ahead_prices(request)
-        production = self.download_production(request)
-        co2_emissions = self.download_co2_emissions(request)
-        forecasts = self.download_forecasts(request)
+        self.download_settlement(request)
+        self.download_day_ahead_prices(request)
+        self.download_production(request)
+        self.download_co2_emissions(request)
+        self.download_forecasts(request)
 
         logger.info("The download of Energi Data Service datasets completed.")
 
-        return {
-            "settlement": settlement,
-            "day_ahead_prices": day_ahead_prices,
-            "production": production,
-            "co2_emissions": co2_emissions,
-            "forecasts": forecasts,
-        }
         
 client = EnergyDataClient()

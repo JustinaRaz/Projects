@@ -5,7 +5,9 @@ from zipfile import ZipFile
 import requests
 
 from config.settings import get_settings
+from src.config.logger_config import setup_logging
 
+setup_logging()
 logger = logging.getLogger(__name__)
 
 
@@ -75,7 +77,6 @@ class DMIClient:
 
             logger.info(f"Meteorological data for {year} downloaded successfully.")
 
-            return year_dir
 
         except Exception:
 

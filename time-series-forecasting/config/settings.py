@@ -5,7 +5,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from src.models.data import DataSettings
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 class Settings(BaseSettings):
@@ -55,6 +55,14 @@ class Settings(BaseSettings):
     def raw_weather_data_dir(self) -> Path:
         return self.raw_data_dir / "dmi"
     
+    @property
+    def processed_energy_data_dir(self) -> Path:
+        return self.processed_data_dir / "eds"
+
+    @property
+    def processed_weather_data_dir(self) -> Path:
+        return self.processed_data_dir / "dmi"
+    
     # Configuration of logging
     @property
     def logging_config_path(self) -> Path:
@@ -63,8 +71,8 @@ class Settings(BaseSettings):
     def initialize_directories(self) -> None:
         self.raw_data_dir.mkdir(parents=True, exist_ok=True)
         self.processed_data_dir.mkdir(parents=True, exist_ok=True)
-        self.energy_data_dir.mkdir(parents=True, exist_ok=True)
-        self.weather_data_dir.mkdir(parents=True, exist_ok=True)
+        self.raw_energy_data_dir.mkdir(parents=True, exist_ok=True)
+        self.raw_weather_data_dir.mkdir(parents=True, exist_ok=True)
 
 
 @lru_cache
