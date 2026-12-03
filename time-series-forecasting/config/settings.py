@@ -56,6 +56,10 @@ class Settings(BaseSettings):
         return self.raw_data_dir / "dmi"
     
     @property
+    def polygon_data(self) -> Path:
+        return self.raw_data_dir / "polygons" / "gadm41_DNK.gpkg"
+    
+    @property
     def processed_energy_data_dir(self) -> Path:
         return self.processed_data_dir / "eds"
 

@@ -94,12 +94,31 @@ DMI_SCHEMA = {
         "stationId": pl.String,
         "parameterId": pl.String,
         "value": pl.Float64,
+        "created": pl.String,
     }),
     "geometry": pl.Struct({"coordinates": pl.List(pl.Float64)}),
 }
 
 DMI_PARAMETERS = [
-    "radia_glob", "radia_glob_past1h", "cloud_cover", "sun_last1h_glob",
-    "wind_speed", "wind_speed_past1h", "wind_dir", "wind_dir_past1h",
-    "temp_mean_past1h", "humidity_past1h", "pressure_at_sea",
+    "wind_speed",
+    "wind_dir",
+    "temp_dry",
+    "radia_glob", 
+    "cloud_cover",
+    "temp_dew",
+    "humidity",
+    "pressure_at_sea",
 ]
+
+DMI_INTERPOLATION = {
+    "humidity": "linear",
+    "pressure_at_sea": "linear",
+    "temp_dew": "linear",
+    "temp_dry": "linear",
+    "wind_dir": "circular",
+    "wind_speed": "linear",
+    "cloud_cover": "linear",
+    "radia_glob": "radiation",
+    "wind_u": "linear",
+    "wind_v": "linear",
+}

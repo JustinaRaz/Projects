@@ -1,13 +1,13 @@
 # Run separate scripts
 
-download_eds:
+download_eds year:
     .venv/bin/python -m scripts.download.eds --year {{year}}
 
-download_dmi:
+download_dmi year:
     .venv/bin/python -m scripts.download.dmi --year {{year}}
 
-process_eds:
+process_eds year:
     .venv/bin/python -m scripts.processing.eds --year {{year}}
 
-process_dmi:
+process_dmi year:
     .venv/bin/python -m scripts.processing.dmi --year {{year}}
