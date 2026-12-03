@@ -109,16 +109,3 @@ DMI_PARAMETERS = [
     "humidity",
     "pressure_at_sea",
 ]
-
-DMI_INTERPOLATION = {
-    "humidity": "linear",
-    "pressure_at_sea": "linear",
-    "temp_dew": "linear",
-    "temp_dry": "linear",
-    "wind_dir": "circular",
-    "wind_speed": "linear",
-    "cloud_cover": "linear",
-    "radia_glob": "radiation",
-    "wind_u": "linear",
-    "wind_v": "linear",
-}
