@@ -91,6 +91,18 @@ class EnergyDataClient:
                             )
                 
         return data
+    
+    def download_elspot(self,
+                        request: EnergyDataRequest) -> pd.DataFrame:
+            
+        """Download elspot electricity prices."""
+    
+        data = self._download_dataset(
+                                dataset=self.settings.data.eds.elspot,
+                                request = request
+                            )
+                    
+        return data
 
     def download_production(self,
                             request: EnergyDataRequest) -> pd.DataFrame:
@@ -158,7 +170,15 @@ class EnergyDataClient:
         )
 
         self.download_settlement(request)
-        self.download_day_ahead_prices(request)
+        if year < 2025:
+            self.download_elspot(request)
+
+        elif year == 2025:
+            self.download_elspot(request)
+            self.download_day_ahead_prices(request)
+
+        else:
+            self.download_day_ahead_prices(request)
         self.download_production(request)
         self.download_co2_emissions(request)
         self.download_forecasts(request)

@@ -42,26 +42,32 @@ def raw_to_parquet(raw_files: list, output_dir: Path):
         tmp.replace(parquet_file)
         
 
-def transform(lf: pl.LazyFrame) -> pl.LazyFrame:
-    """Takes raw GeoJSON-like records and returns a flat, cleanded LazyFrame.
+def transform(lf: pl.LazyFrame, station_ids: list) -> pl.LazyFrame:
+    """Transforms raw DMI observations into a clean LazyFrame."""
 
-    Returns:
-        LazyFrame: a flat, cleanded LazyFrame.
-    """
-    
-    properties = pl.col("properties").struct # creates access to fields inside a nested properties object
-    coords = pl.col("geometry").struct.field("coordinates") # grabs the coordinate list
+    properties = pl.col("properties").struct
+    coords = pl.col("geometry").struct.field("coordinates")
 
     return (
         lf
-        .filter(properties.field("parameterId").is_in(DMI_PARAMETERS)) # keeps parameters of interest
-        .select(properties.field("observed").str.to_datetime("%Y-%m-%dT%H:%M:%SZ", time_zone="UTC", strict=False).alias("TimeUTC"),
-                properties.field("created").str.to_datetime("%Y-%m-%dT%H:%M:%S%.fZ", time_zone="UTC", strict=False).alias("created"), # keep in case there will be duplicates
-                properties.field("parameterId").cast(pl.Categorical),
-                properties.field("value"),
-                coords.list.get(0).alias("longitude"),
-                coords.list.get(1).alias("latitude"))
+        .filter(properties.field("parameterId").is_in(DMI_PARAMETERS))
+        .select(
+            properties.field("observed")
+            .str.to_datetime("%Y-%m-%dT%H:%M:%SZ", time_zone="UTC", strict=False)
+            .alias("TimeUTC"),
+
+            properties.field("created")
+            .str.to_datetime("%Y-%m-%dT%H:%M:%S%.fZ", time_zone="UTC", strict=False)
+            .alias("created"),
+
+            properties.field("stationId").alias("stationId"),
+            properties.field("parameterId").cast(pl.Utf8).alias("parameterId"),
+            properties.field("value"),
+            coords.list.get(0).alias("longitude"),
+            coords.list.get(1).alias("latitude"),
         )
+        .filter(pl.col("stationId").is_in(station_ids))
+    )
     
 def interpolate_linear(series: pd.Series) -> pd.Series:
     """Performs linear interpolation.
@@ -161,11 +167,13 @@ def interpolate(df: pd.DataFrame, interpolation_rules: dict[str, str], output_di
         interpolated_stations.append(interpolated)
 
     result = pd.concat(interpolated_stations, ignore_index=True)
-    result.sort_values(["TimeUTC", "stationId"]).reset_index(drop=True)
+    result = result.sort_values(["TimeUTC", "stationId"]).reset_index(drop=True)
     
     result.to_parquet(output_dir, index=False, compression="zstd")
     
     logger.info(f"Interpolated data saved at {output_dir}")
+    
+    return result
     
 
 def aggregate(df: pd.DataFrame, output_dir: Path) -> pd.DataFrame:
@@ -205,61 +213,75 @@ def aggregate(df: pd.DataFrame, output_dir: Path) -> pd.DataFrame:
     logger.info(f"Aggregated data saved at {output_dir}")
 
 
-def prepare_dmi(folder_path: Path, year: int|str) -> None:
-    """
-    Load, transform, and save DMI weather observations.
+def prepare_dmi(folder_path: Path, year: int | str) -> None:
 
-    Processes individual NDJSON files and combines them
-    into one yearly Parquet file.
-    """
     logger.info(f"Preparing DMI weather data from {year}.")
-    
-    logger.info("Loading stations within DK1 region.")
-    dk1_stations = settings.processed_weather_data_dir / "dk1_stations.parquet"
 
-    folder_path = Path(folder_path) / str(year)
-    weather_files = sorted(folder_path.rglob("*.txt")) # collects all downloaded raw files
+    year = str(year)
+    folder_path = Path(folder_path) / year
 
-    output_dir = settings.processed_weather_data_dir / str(year)
+    output_dir = settings.processed_weather_data_dir / year
     output_dir.mkdir(parents=True, exist_ok=True)
-    
-    raw_to_parquet(weather_files, output_dir)
-
-    logger.info("Combining daily files into master dataset.")
 
     master = output_dir / "dmi_dk1_master.parquet"
     master_tmp = master.with_suffix(".tmp")
 
-    daily_files = sorted(daily_file for daily_file in output_dir.glob("*.parquet") if daily_file != master)
+    logger.info("Loading DK1 stations.")
 
-    if daily_files:
-        weather = (pl.scan_parquet(daily_files).select("TimeUTC", "created", "stationId", "longitude", "latitude", pl.col("parameterId").cast(pl.Utf8), "value") # scans all files as one dataset
-                   .sort("created") # adds sorting - last record is the most recent
-                   .collect()
-                   .pivot(on="parameterId",
-                          index=["TimeUTC", "stationId", "longitude", "latitude"],
-                          values="value",
-                          aggregate_function="last")
-                   .sort(["TimeUTC", "stationId"]))
-        
-        logger.info("Filtering weather observations to DK1 stations.")
-        weather = weather.filter(pl.col("stationId").is_in(dk1_stations["stationId"]))
+    dk1_stations = pl.read_parquet(settings.processed_weather_data_dir / "dk1_stations.parquet")
 
-        weather.write_parquet(master_tmp, compression="zstd") # save master
-        master_tmp.replace(master)
+    station_ids = dk1_stations["stationId"].to_list()
 
-        for daily_file in daily_files:
-            daily_file.unlink() # removes daily parquets from the folder
+    raw_files = sorted(folder_path.rglob("*.txt"))
 
-        logger.info(f"Saved DK1 master dataset: {master}")
-    else:
-        logger.warning("No intermediate Parquet files found.")
-        
-    logger.info("Starting data interpolation process.")
-    
-    rad = np.deg2rad(weather["wind_dir"]) # create extra components for easier interpolation
+    if not raw_files:
+        logger.warning("No DMI raw files found.")
+        return
+
+    logger.info(f"Found {len(raw_files)} NDJSON files.")
+
+    lf = pl.concat([pl.scan_ndjson(file, schema=DMI_SCHEMA) for file in raw_files],how="vertical")
+
+    weather = (
+        transform(lf, station_ids)
+        .sort("created")
+        .collect(engine="streaming")
+        .pivot(
+            on="parameterId",
+            index=["TimeUTC", "stationId", "longitude", "latitude"],
+            values="value",
+            aggregate_function="last"
+        )
+        .sort(["TimeUTC", "stationId"])
+    )
+
+    logger.info("Saving DK1 master dataset.")
+
+    weather.write_parquet(
+        master_tmp,
+        compression="lz4"
+    )
+
+    master_tmp.replace(master)
+
+    logger.info(f"Saved master dataset: {master}")
+
+    # Continue with interpolation.
+    logger.info("Starting data interpolation.")
+
+    weather = weather.to_pandas()
+
+    rad = np.deg2rad(weather["wind_dir"])
     weather["wind_u"] = -weather["wind_speed"] * np.sin(rad)
     weather["wind_v"] = -weather["wind_speed"] * np.cos(rad)
-    
-    weather = interpolate(df=weather, interpolation_rules=DMI_INTERPOLATION, output_dir = output_dir / "dmi_dk1_interpolated.parquet")
-    aggregate(weather, output_dir = output_dir / "dmi_dk1_aggregated.parquet")
+
+    weather = interpolate(
+        df=weather,
+        interpolation_rules=DMI_INTERPOLATION,
+        output_dir=output_dir / "dmi_dk1_interpolated.parquet"
+    )
+
+    aggregate(
+        weather,
+        output_dir=output_dir / "dmi_dk1_aggregated.parquet"
+    )

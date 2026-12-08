@@ -9,6 +9,7 @@ from src.config.logger_config import setup_logging
 from src.models.data import (
     CO2_SCHEMA,
     DAY_AHEAD_SCHEMA,
+    ELSPOT_SCHEMA,
     FORECAST_SCHEMA,
     SETTLEMENT_SCHEMA,
 )
@@ -28,9 +29,26 @@ def rename_columns(df: pd.DataFrame) -> pd.DataFrame:
         "HourDK": "TimeDK",
         "Minutes5UTC": "TimeUTC",
         "Minutes5DK": "TimeDK",
+        "SpotPriceEUR": "DayAheadPriceEUR",
+        "SpotPriceDKK": "DayAheadPriceDKK",
     })
     
     return df
+
+def transform_elspot(df: pd.DataFrame) -> pd.DataFrame:
+    """Remove unnecessary columns and standardise column names."""
+    
+    try:
+        df = ELSPOT_SCHEMA.validate(df)
+        logger.info("Elspotprices dataset validated.")
+
+        df = rename_columns(df)
+        
+        return df
+    
+    except SchemaError as e:
+        logger.error(f"Schema validation for Elspotprices failed: {e}")
+        raise
 
 def transform_forecasts(df: pd.DataFrame) -> pd.DataFrame:
     """Transforms forecasts of solar and wind data for future merging.

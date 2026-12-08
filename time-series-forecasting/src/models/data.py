@@ -9,6 +9,7 @@ class EnergyDataSettings(BaseModel):
     forecasts: str = "Forecasts_5Min"
     day_ahead: str = "DayAheadPrices"
     settlement: str = "ProductionConsumptionSettlement"
+    elspot: str = "Elspotprices"
 
 
 class DataSettings(BaseModel):
@@ -83,6 +84,16 @@ SETTLEMENT_SCHEMA = pa.DataFrameSchema(
         "GridLossInterconnectorsMWh": pa.Column(float),
         "GridLossDistributionMWh": pa.Column(float),
         "PowerToHeatMWh": pa.Column(float),
+    }
+)
+
+ELSPOT_SCHEMA = pa.DataFrameSchema(
+    {
+        "HourUTC": pa.Column(str),
+        "HourDK": pa.Column(str),
+        "PriceArea": pa.Column(str),
+        "SpotPriceDKK": pa.Column(float),
+        "SpotPriceEUR": pa.Column(float)
     }
 )
 

@@ -11,3 +11,13 @@ process_eds year:
 
 process_dmi year:
     .venv/bin/python -m scripts.processing.dmi --year {{year}}
+
+get_master year:
+    .venv/bin/python -m scripts.processing.master --year {{year}}
+
+pipeline year:
+    just download_eds {{year}}
+    just download_dmi {{year}}
+    just process_eds {{year}}
+    just process_dmi {{year}}
+    just get_master {{year}}
